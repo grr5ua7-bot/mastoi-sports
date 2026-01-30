@@ -1,8 +1,13 @@
 {
   "expo": {
-    "name": "user-mobile",
-    "slug": "user-mobile",
-    "version": "1.0.0",
+    "name": "mastoi sports",
+    "slug": "mastoi sports",
+    "version": "1.0.1",
+    "runtimeVersion": "1.0.1",
+    "updates": {
+      "fallbackToCacheTimeout": 0,
+      "url": "https://u.expo.dev/3b83bfc1-2493-41f3-b137-0b16572dffb4"
+    },
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "usermobile",
