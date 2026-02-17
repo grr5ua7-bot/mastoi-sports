@@ -1,34 +1,37 @@
 {
   "expo": {
-    "name": "mastoi sports",
-    "slug": "mastoi sports",
-    "version": "1.0.1",
-    "runtimeVersion": "1.0.1",
+    "name": "Mastoi Sports",
+    "slug": "user-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "assets/icon.png"
+,
+    "scheme": "mastoisports",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "image": "./assets/images/splash.png"
+,
+
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
     "updates": {
       "fallbackToCacheTimeout": 0,
       "url": "https://u.expo.dev/3b83bfc1-2493-41f3-b137-0b16572dffb4"
     },
-    "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
-    "scheme": "usermobile",
-    "userInterfaceStyle": "automatic",
-    "newArchEnabled": true,
+    "runtimeVersion": "1.0.0",
+    "android": {
+      "package": "com.anonymous.mastoisports",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/icon.png",
+        "backgroundColor": "#E6F4FE",
+        "monochromeImage": "./assets/images/icon.png"
+      }
+    },
     "ios": {
       "supportsTablet": true
     },
-    "android": {
-      "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
-      },
-      "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false,
-      "package": "com.anonymous.usermobile"
-    },
     "web": {
-      "output": "static",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
@@ -39,23 +42,19 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#ffffff",
-          "dark": {
-            "backgroundColor": "#000000"
-          }
+          "backgroundColor": "#ffffff"
         }
       ],
       "expo-build-properties"
     ],
     "experiments": {
-      "typedRoutes": true,
-      "reactCompiler": true
+      "typedRoutes": true
     },
     "extra": {
-      "router": {},
       "eas": {
         "projectId": "3b83bfc1-2493-41f3-b137-0b16572dffb4"
       }
-    }
+    },
+    "owner": "gautam1122"
   }
 }

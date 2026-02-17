@@ -1,261 +1,156 @@
+import React, { useState, useEffect, useRef } from 'react';
 import {
-  View,
-  Text,
-  TextInput,
-  Pressable,
-  Alert,
-  ScrollView,
-} from "react-native";
-import { useEffect, useState } from "react";
-import { useLocalSearchParams, router } from "expo-router";
-import { doc, getDoc, updateDoc, serverTimestamp } from "firebase/firestore";
-import { db } from "../../../firebase/firebase";
-import * as Print from "expo-print";
-import * as Sharing from "expo-sharing";
+  View, Text, TouchableOpacity, StyleSheet,
+  ScrollView, ActivityIndicator, Animated, Alert,
+} from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { doc, getDoc } from 'firebase/firestore';
+import { db } from '../../../firebase/firebase';
 
-type Player = {
-  name: string;
-  number: string;
-  size: string;
-  type: "Half" | "Full";
-  extraSize?: string;
-};
-
-export default function EditOrderScreen() {
+export default function OrderDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-
-  const [teamName, setTeamName] = useState("");
-  const [players, setPlayers] = useState<Player[]>([]);
+  const router = useRouter();
+  const [order, setOrder] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
 
-  // 🔹 Load order
+  const fade = useRef(new Animated.Value(0)).current;
+
   useEffect(() => {
-    if (!id) return;
-
-    const loadOrder = async () => {
+    const fetchOrder = async () => {
       try {
-        const snap = await getDoc(doc(db, "orders", id));
-        if (!snap.exists()) {
-          Alert.alert("Error", "Order nahi mila");
-          router.back();
-          return;
-        }
-
-        const data = snap.data();
-        setTeamName(data.teamName || "");
-        setPlayers(data.players || []);
-      } catch (e: any) {
-        Alert.alert("Error", e.message);
+        const snap = await getDoc(doc(db, 'orders', id));
+        if (snap.exists()) setOrder(snap.data());
+        else Alert.alert('Error', 'Order not found');
+      } catch (e) {
+        Alert.alert('Error', 'Failed to load order');
       } finally {
         setLoading(false);
+        Animated.timing(fade, { toValue: 1, duration: 400, useNativeDriver: true }).start();
       }
     };
-
-    loadOrder();
+    fetchOrder();
   }, [id]);
-
-  // 🧾 PDF generate
-  const generatePDF = async () => {
-    const html = `
-      <html>
-        <body style="font-family: Arial; padding: 24px;">
-          <h1 style="text-align:center;">Order Updated</h1>
-
-          <p><b>Team:</b> ${teamName || "N/A"}</p>
-          <p><b>Date:</b> ${new Date().toLocaleString()}</p>
-
-          <h3>Players</h3>
-          <ul>
-            ${players
-              .map(
-                (p) => `
-              <li>
-                ${p.name} — Jersey: ${p.number}, ${p.size}, ${p.type}
-                ${p.extraSize ? `(Extra: ${p.extraSize})` : ""}
-              </li>`
-              )
-              .join("")}
-          </ul>
-
-          <p style="margin-top:40px;">
-            ✔ New PDF generated after edit
-          </p>
-        </body>
-      </html>
-    `;
-
-    const { uri } = await Print.printToFileAsync({ html });
-    await Sharing.shareAsync(uri);
-  };
-
-  const updatePlayer = (
-    index: number,
-    key: keyof Player,
-    value: string
-  ) => {
-    const updated = [...players];
-    // @ts-ignore
-    updated[index][key] = value;
-    setPlayers(updated);
-  };
-
-  const removePlayer = (index: number) => {
-    setPlayers(players.filter((_, i) => i !== index));
-  };
-
-  // 💾 Save edit + PDF
-  const saveEdit = async () => {
-    if (players.length === 0) {
-      Alert.alert("Error", "Kam az kam 1 player zaroori hai");
-      return;
-    }
-
-    try {
-      setSaving(true);
-
-      await updateDoc(doc(db, "orders", id!), {
-        teamName,
-        players,
-        editedAt: serverTimestamp(),
-      });
-
-      await generatePDF();
-
-      Alert.alert("Success", "Order update ho gaya + new PDF");
-      router.back();
-    } catch (e: any) {
-      Alert.alert("Edit failed", e.message);
-    } finally {
-      setSaving(false);
-    }
-  };
 
   if (loading) {
     return (
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: "#0B0B0E",
-          justifyContent: "center",
-          alignItems: "center",
-        }}
-      >
-        <Text style={{ color: "#fff" }}>Loading...</Text>
+      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
+        <ActivityIndicator size="large" color="#1a73e8" />
       </View>
     );
   }
 
+  if (!order) {
+    return (
+      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
+        <Text style={{ color: '#fff', fontSize: 16 }}>Order not found</Text>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+          <Text style={styles.backBtnText}>← Go Back</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  const getStatusColor = (s: string) => {
+    switch (s) {
+      case 'placed': return '#1a73e8';
+      case 'processing': return '#ff9800';
+      case 'completed': return '#34a853';
+      case 'cancelled': return '#ef4444';
+      default: return '#64748b';
+    }
+  };
+
+  // Size breakdown
+  const sizeCount: Record<string, number> = {};
+  (order.players || []).forEach((p: any) => { sizeCount[p.size] = (sizeCount[p.size] || 0) + 1; });
+
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: "#0B0B0E", padding: 16 }}>
-      <Text
-        style={{
-          color: "#F5C16C",
-          fontSize: 22,
-          textAlign: "center",
-          marginBottom: 20,
-        }}
-      >
-        Edit Order
-      </Text>
+    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+      <View style={styles.bg1} />
 
-      {/* TEAM NAME */}
-      <TextInput
-        placeholder="Team Name"
-        placeholderTextColor="#777"
-        value={teamName}
-        onChangeText={setTeamName}
-        style={{
-          borderWidth: 1,
-          borderColor: "#333",
-          borderRadius: 8,
-          padding: 12,
-          color: "#fff",
-          marginBottom: 20,
-        }}
-      />
-
-      {/* PLAYERS */}
-      {players.map((p, i) => (
-        <View
-          key={i}
-          style={{
-            borderWidth: 1,
-            borderColor: "#222",
-            borderRadius: 10,
-            padding: 12,
-            marginBottom: 12,
-          }}
-        >
-          <TextInput
-            value={p.name}
-            onChangeText={(v) => updatePlayer(i, "name", v)}
-            placeholder="Player Name"
-            placeholderTextColor="#777"
-            style={{ color: "#fff", marginBottom: 6 }}
-          />
-
-          <TextInput
-            value={p.number}
-            onChangeText={(v) => updatePlayer(i, "number", v)}
-            placeholder="Jersey No"
-            placeholderTextColor="#777"
-            keyboardType="numeric"
-            style={{ color: "#fff", marginBottom: 6 }}
-          />
-
-          <TextInput
-            value={p.size}
-            onChangeText={(v) => updatePlayer(i, "size", v)}
-            placeholder="Size"
-            placeholderTextColor="#777"
-            style={{ color: "#fff", marginBottom: 6 }}
-          />
-
-          <TextInput
-            value={p.type}
-            onChangeText={(v) =>
-              updatePlayer(i, "type", v as "Half" | "Full")
-            }
-            placeholder="Half / Full"
-            placeholderTextColor="#777"
-            style={{ color: "#fff", marginBottom: 6 }}
-          />
-
-          <TextInput
-            value={p.extraSize || ""}
-            onChangeText={(v) => updatePlayer(i, "extraSize", v)}
-            placeholder="Extra Size (optional)"
-            placeholderTextColor="#777"
-            style={{ color: "#fff" }}
-          />
-
-          <Pressable onPress={() => removePlayer(i)}>
-            <Text style={{ color: "red", marginTop: 8 }}>Remove Player</Text>
-          </Pressable>
+      <Animated.View style={[{ opacity: fade }]}>
+        {/* Header */}
+        <View style={styles.card}>
+          <View style={styles.headerRow}>
+            <Text style={styles.teamName}>{order.teamName}</Text>
+            <View style={[styles.statusBadge, { backgroundColor: getStatusColor(order.status) + '20', borderColor: getStatusColor(order.status) }]}>
+              <Text style={[styles.statusText, { color: getStatusColor(order.status) }]}>
+                {order.status?.charAt(0).toUpperCase() + order.status?.slice(1)}
+              </Text>
+            </View>
+          </View>
+          <Text style={styles.orderMeta}>
+            Order ID: {id?.slice(0, 8).toUpperCase()} • {new Date(order.createdAt).toLocaleDateString()}
+          </Text>
         </View>
-      ))}
 
-      {/* SAVE */}
-      <Pressable
-        onPress={saveEdit}
-        style={{
-          backgroundColor: "#F5C16C",
-          padding: 14,
-          borderRadius: 8,
-          marginTop: 20,
-        }}
-      >
-        <Text
-          style={{
-            textAlign: "center",
-            color: "#0B0B0E",
-            fontWeight: "bold",
-          }}
-        >
-          {saving ? "Saving..." : "Save & Generate PDF"}
-        </Text>
-      </Pressable>
+        {/* Size Breakdown */}
+        <View style={styles.card}>
+          <Text style={styles.cardHead}>📊 Size Breakdown</Text>
+          <View style={styles.sizeRow}>
+            {Object.entries(sizeCount).map(([s, count]) => (
+              <View key={s} style={styles.sizeChip}>
+                <Text style={styles.sizeChipLabel}>{s}</Text>
+                <Text style={styles.sizeChipCount}>{count}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+
+        {/* All Players */}
+        <View style={styles.card}>
+          <Text style={styles.cardHead}>👥 All Players ({order.players?.length || 0})</Text>
+          {(order.players || []).map((p: any, i: number) => (
+            <View key={i} style={styles.playerRow}>
+              <View style={styles.numBadge}><Text style={styles.numText}>{i + 1}</Text></View>
+              <View style={styles.playerInfo}>
+                <Text style={styles.playerName}>{p.playerName}</Text>
+                <Text style={styles.playerSub}>
+                  Jersey #{p.jerseyNo} • {p.size} • {p.type === 'full' ? 'Full Sleeve' : 'Half Sleeve'}
+                  {p.age ? ` • Age ${p.age}` : ''}
+                  {p.extraSize ? ` • ${p.extraSize}` : ''}
+                </Text>
+              </View>
+            </View>
+          ))}
+        </View>
+
+        {/* Back Button */}
+        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()} activeOpacity={0.8}>
+          <Text style={styles.backBtnText}>← Back to Orders</Text>
+        </TouchableOpacity>
+      </Animated.View>
+
+      <View style={{ height: 30 }} />
     </ScrollView>
   );
 }
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#0f172a' },
+  bg1: { position: 'absolute', width: 180, height: 180, borderRadius: 90, backgroundColor: 'rgba(26,115,232,0.07)', top: -40, right: -40 },
+
+  card: { backgroundColor: '#1e293b', margin: 12, marginTop: 8, borderRadius: 18, padding: 20, borderWidth: 1, borderColor: '#334155' },
+  cardHead: { fontSize: 16, fontWeight: 'bold', color: '#fff', marginBottom: 14 },
+
+  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  teamName: { fontSize: 20, fontWeight: 'bold', color: '#fff' },
+  statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20, borderWidth: 1 },
+  statusText: { fontSize: 12, fontWeight: '600' },
+  orderMeta: { fontSize: 12, color: '#64748b' },
+
+  sizeRow: { flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
+  sizeChip: { backgroundColor: '#0f172a', borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8, alignItems: 'center', borderWidth: 1, borderColor: '#334155', minWidth: 60 },
+  sizeChipLabel: { fontSize: 13, fontWeight: 'bold', color: '#1a73e8' },
+  sizeChipCount: { fontSize: 11, color: '#64748b', marginTop: 2 },
+
+  playerRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#0f172a', borderRadius: 14, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: '#334155' },
+  numBadge: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#1a73e8', justifyContent: 'center', alignItems: 'center', marginRight: 12 },
+  numText: { color: '#fff', fontWeight: 'bold', fontSize: 14 },
+  playerInfo: { flex: 1 },
+  playerName: { fontSize: 15, fontWeight: 'bold', color: '#fff', marginBottom: 2 },
+  playerSub: { fontSize: 12, color: '#64748b' },
+
+  backBtn: { margin: 12, backgroundColor: '#1e293b', borderRadius: 12, padding: 14, alignItems: 'center', borderWidth: 1, borderColor: '#334155' },
+  backBtnText: { color: '#1a73e8', fontSize: 15, fontWeight: '600' },
+});
